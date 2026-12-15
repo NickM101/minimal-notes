@@ -11,7 +11,7 @@ use gpui_kit::base::StyledExt;
 use gpui_kit::*;
 use gpui_kit::component::{input::Input, Sizable};
 use gpui_kit::prelude::FluentBuilder;
-use crate::theme::LIGHT_INK;
+use crate::theme::{CurrentScreen, LIGHT_INK};
 use crate::NotesApp;
 
 impl NotesApp {
@@ -24,7 +24,13 @@ impl NotesApp {
         let body_content = plain_body.as_str();
         let word_count = body_content.split_whitespace().count();
         let char_count = body_content.chars().count();
-        let read_time_mins = (word_count / 200).max(1);
+        let read_time_label = if word_count == 0 {
+            None
+        } else if word_count < 200 {
+            Some("< 1 min read".to_string())
+        } else {
+            Some(format!("{} min read", (word_count / 200).max(1)))
+        };
 
         div()
             .flex()
@@ -33,6 +39,20 @@ impl NotesApp {
             .bg(t.bg)
             .text_color(t.ink)
             .relative()
+            // Escape returns to the notes list (slash menu & modals handle their own Escape)
+            .on_key_down(cx.listener(|this, event: &KeyDownEvent, _window, cx| {
+                if event.keystroke.key == "escape"
+                    && this.slash_menu_target.is_none()
+                    && !this.show_add_modal
+                    && !this.show_settings_modal
+                    && !this.show_update_modal
+                    && !this.show_auth_modal
+                    && this.note_to_delete.is_none()
+                {
+                    this.current_screen = CurrentScreen::Browse;
+                    cx.notify();
+                }
+            }))
             // Top Nav: [< Back] [Segmented Mode: Visual | Source] [Zen Mode] [Theme] [Save] [Delete]
             .child(toolbar::render_top_nav(self, &t, cx))
             // Quick Formatting Strip (hides in Zen focus mode)
@@ -49,6 +69,13 @@ impl NotesApp {
                     .overflow_y_scroll()
                     .when(!self.zen_focus_mode, |this| this.px_10().py_6())
                     .when(self.zen_focus_mode, |this| this.px_20().py_8())
+                    // Clicking empty space below the content moves the caret to the last block
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        if let Some(state) = this.last_block_state() {
+                            state.update(cx, |s, cx| { s.focus(window, cx); });
+                            cx.notify();
+                        }
+                    }))
                     // Centered Single Column Document Canvas (max-w 720px)
                     .child(
                         div()
@@ -81,13 +108,15 @@ impl NotesApp {
                                                                 .text_color(t.ink_muted)
                                                                 .child(note.formatted_full_date()),
                                                         )
-                                                        .child(div().w_px().h(px(10.0)).bg(t.ink_faint))
-                                                        .child(
-                                                            div()
-                                                                .text_xs()
-                                                                .text_color(t.ink_muted)
-                                                                .child(format!("{} min read", read_time_mins)),
-                                                        ),
+                                                        .when_some(read_time_label, |this, label| {
+                                                            this.child(div().w_px().h(px(10.0)).bg(t.ink_faint))
+                                                                .child(
+                                                                    div()
+                                                                        .text_xs()
+                                                                        .text_color(t.ink_muted)
+                                                                        .child(label),
+                                                                )
+                                                        }),
                                                 )
                                                 .when(self.status_message.is_some(), |this| {
                                                     let (msg, _) = self.status_message.as_ref().unwrap();
@@ -112,11 +141,12 @@ impl NotesApp {
                                             .child(
                                                 Input::new(&self.title_state)
                                                     .bordered(false)
+                                                    .appearance(false)
                                                     .large(),
                                             )
                                             .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                                                 if event.keystroke.key == "down" || event.keystroke.key == "enter" {
-                                                    if let Some((_, first_state)) = this.block_input_states.first() {
+                                                    if let Some(first_state) = this.first_block_state() {
                                                         first_state.update(cx, |s, cx| {
                                                              s.focus(window, cx);
                                                         });
@@ -125,11 +155,11 @@ impl NotesApp {
                                                 }
                                             })),
                                     )
-                                    // Ruled horizontal line under title
+                                    // Subtle hairline under title
                                     .child(
                                         div()
                                             .h_px()
-                                            .bg(t.ink)
+                                            .bg(t.ink_faint)
                                             .mb_4(),
                                     )
                                     // Structured block canvas
@@ -161,7 +191,7 @@ impl NotesApp {
                     ),
             )
             // Streamlined Editor Status Footer
-            .child(toolbar::render_editor_footer(self, &t, word_count, char_count, cx))
+            .child(toolbar::render_editor_footer(self, &t, word_count, char_count))
             // Add Modal / Drawer (Images & Voice Recordings)
             .when(self.show_add_modal, |this| {
                 this.child(attach_modal::render_attach_modal(self, &t, cx))

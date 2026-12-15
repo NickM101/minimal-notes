@@ -11,7 +11,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use gpui_kit::component::{
-    input::{EditorState, InputEvent, InputState},
+    input::{InputEvent, InputState},
     theme::{Theme, ThemeMode}, TitleBar,
 };
 use gpui_kit::prelude::FluentBuilder;
@@ -46,11 +46,11 @@ pub struct NotesApp {
 
     search_state: Entity<InputState>,
     title_state: Entity<InputState>,
-    editor_state: Entity<EditorState>,
-    block_input_states: Vec<(String, Entity<InputState>)>,
-    _block_subscriptions: Vec<Subscription>,
+    block_input_states: Vec<app::blocks::BlockInputHandle>,
     slash_menu_target: Option<(String, String)>, // (block_id, filter_query)
+    slash_menu_selection: Option<usize>,         // keyboard-selected item index in slash menu
     hovered_block_id: Option<String>,
+    focused_block_id: Option<String>,            // which block currently has keyboard focus
 
     // Cached asset data
     lamp_svg_data: Option<Arc<[u8]>>,
@@ -86,7 +86,6 @@ impl NotesApp {
         let selected_id = notes.first().map(|n| n.id.clone());
 
         let initial_title = notes.first().map(|n| n.title.clone()).unwrap_or_default();
-        let initial_body = notes.first().map(|n| n.plain_text()).unwrap_or_default();
 
         let search_state = cx.new(|cx| {
             InputState::new(window, cx).placeholder("Search notes...")
@@ -96,19 +95,8 @@ impl NotesApp {
             InputState::new(window, cx).placeholder("Title...")
         });
 
-        let editor_state = cx.new(|cx| {
-            EditorState::new(window, cx)
-                .placeholder("Start writing or use Markdown formatting (## Heading, - [ ] Checklist, > Quote)...")
-                .language("markdown")
-                .line_number(true)
-                .folding(true)
-        });
-
         title_state.update(cx, |s, cx| {
             s.set_value(&initial_title, window, cx);
-        });
-        editor_state.update(cx, |s, cx| {
-            s.set_value(&initial_body, window, cx);
         });
 
         let mut subscriptions = Vec::new();
@@ -134,23 +122,6 @@ impl NotesApp {
                             cx.notify();
                         }
                     }
-            }
-        }));
-
-        subscriptions.push(cx.subscribe_in(&editor_state, window, |this, state, event, _, cx| {
-            if this.is_syncing {
-                return;
-            }
-            if matches!(event, InputEvent::Change) {
-                let new_body = state.read(cx).value().to_string();
-                if let Some(id) = &this.selected_id {
-                    if let Some(note) = this.notes.iter_mut().find(|n| n.id == *id) {
-                        note.blocks = Note::markdown_to_blocks(&new_body);
-                        note.updated_at = chrono::Local::now();
-                        let _ = this.storage.save(note);
-                        cx.notify();
-                    }
-                }
             }
         }));
 
@@ -182,11 +153,11 @@ impl NotesApp {
             _save_task: None,
             search_state,
             title_state,
-            editor_state,
             block_input_states: Vec::new(),
-            _block_subscriptions: Vec::new(),
             slash_menu_target: None,
+            slash_menu_selection: None,
             hovered_block_id: None,
+            focused_block_id: None,
             lamp_svg_data,
             logo_png_path,
             show_auth_modal: false,
@@ -203,7 +174,7 @@ impl NotesApp {
             _subscriptions: subscriptions,
         };
 
-        app.sync_block_inputs(window, cx);
+        app.reconcile_block_inputs(window, cx);
         app
     }
 
@@ -299,6 +270,8 @@ fn main() {
             window_options.focus = true;
             window_options.show = true;
 
+            // Only used by the Windows-specific show/focus call below.
+            #[cfg_attr(not(target_os = "windows"), allow(unused_variables))]
             let (handle, _) = open_window(
                 window_options,
                 cx,
