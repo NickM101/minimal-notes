@@ -1,8 +1,8 @@
-use std::time::Instant;
-use gpui_kit::*;
-use gpui_kit::component::input::{InputEvent, InputState};
 use crate::app::editor_reducer::{self, EditorAction, EditorEffect};
 use crate::NotesApp;
+use gpui_kit::component::input::{InputEvent, InputState};
+use gpui_kit::*;
+use std::time::Instant;
 
 /// A block's live text input and its subscription, created together and
 /// dropped together. Handles live for the lifetime of their block — they are
@@ -36,7 +36,12 @@ impl NotesApp {
     }
 
     /// The only place a block input + subscription is ever created.
-    fn create_block_input(&mut self, block: &crate::models::Block, window: &mut Window, cx: &mut Context<Self>) -> BlockInputHandle {
+    fn create_block_input(
+        &mut self,
+        block: &crate::models::Block,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> BlockInputHandle {
         let block_id = block.id.clone();
         let placeholder = editor_reducer::placeholder_for_kind(&block.kind);
         let placeholder_key = editor_reducer::kind_key(&block.kind);
@@ -51,77 +56,131 @@ impl NotesApp {
         let bid_change = block_id.clone();
         let bid_focus = block_id.clone();
         let bid_blur = block_id.clone();
-        let sub = cx.subscribe_in(&input_state, window, move |this, state, event, window, cx| {
-            if this.is_syncing {
-                return;
-            }
-            match event {
-                InputEvent::Focus => {
-                    this.focused_block_id = Some(bid_focus.clone());
-                    cx.notify();
+        let sub = cx.subscribe_in(
+            &input_state,
+            window,
+            move |this, state, event, window, cx| {
+                if this.is_syncing {
+                    return;
                 }
-                InputEvent::Blur => {
-                    if this.focused_block_id.as_deref() == Some(&bid_blur) {
-                        this.focused_block_id = None;
+                match event {
+                    InputEvent::Focus => {
+                        this.focused_block_id = Some(bid_focus.clone());
                         cx.notify();
                     }
-                }
-                InputEvent::PressEnter { secondary: false, .. } => {
-                    // Slash menu open for this block: Enter executes the
-                    // highlighted command instead of splitting. execute_slash_command
-                    // reads the query from slash_menu_target itself, so don't clear it first.
-                    if this.slash_menu_target.as_ref().map_or(false, |(id, _)| id == &bid_focus) {
-                        let (_, query) = this.slash_menu_target.clone().unwrap();
-                        let selection = this.slash_menu_selection.take().unwrap_or(0);
-                        let filtered = crate::views::editor::slash_menu::filtered_slash_command_ids(&query);
-                        if let Some(&cmd) = filtered.get(selection) {
-                            crate::views::editor::slash_menu::execute_slash_command(this, cmd, &bid_focus, window, cx);
-                        } else {
-                            // Nothing matches the filter — just close the menu
-                            this.slash_menu_target = None;
+                    InputEvent::Blur => {
+                        if this.focused_block_id.as_deref() == Some(&bid_blur) {
+                            this.focused_block_id = None;
+                            cx.notify();
                         }
-                        this.slash_menu_selection = None;
-                        cx.notify();
-                        return;
                     }
-                    let text = state.read(cx).value().to_string();
-                    let cursor = state.read(cx).cursor().min(text.len());
-                    this.dispatch(EditorAction::SplitBlock { id: bid_focus.clone(), split_pos: cursor }, window, cx);
-                }
-                InputEvent::Change => {
-                    let new_text = state.read(cx).value().to_string();
-
-                    // Slash menu trigger: text starts with "/"
-                    if let Some(query) = new_text.strip_prefix('/') {
-                        this.slash_menu_target = Some((bid_change.clone(), query.to_string()));
-                        this.slash_menu_selection = Some(0);
-                    } else if this.slash_menu_target.as_ref().map_or(false, |(id, _)| id == &bid_change) {
-                        this.slash_menu_target = None;
-                        this.slash_menu_selection = None;
+                    InputEvent::PressEnter {
+                        secondary: false, ..
+                    } => {
+                        // Slash menu open for this block: Enter executes the
+                        // highlighted command instead of splitting. execute_slash_command
+                        // reads the query from slash_menu_target itself, so don't clear it first.
+                        if this
+                            .slash_menu_target
+                            .as_ref()
+                            .map_or(false, |(id, _)| id == &bid_focus)
+                        {
+                            let (_, query) = this.slash_menu_target.clone().unwrap();
+                            let selection = this.slash_menu_selection.take().unwrap_or(0);
+                            let filtered =
+                                crate::views::editor::slash_menu::filtered_slash_command_ids(
+                                    &query,
+                                );
+                            if let Some(&cmd) = filtered.get(selection) {
+                                crate::views::editor::slash_menu::execute_slash_command(
+                                    this, cmd, &bid_focus, window, cx,
+                                );
+                            } else {
+                                // Nothing matches the filter — just close the menu
+                                this.slash_menu_target = None;
+                            }
+                            this.slash_menu_selection = None;
+                            cx.notify();
+                            return;
+                        }
+                        let text = state.read(cx).value().to_string();
+                        let cursor = state.read(cx).cursor().min(text.len());
+                        this.dispatch(
+                            EditorAction::SplitBlock {
+                                id: bid_focus.clone(),
+                                split_pos: cursor,
+                            },
+                            window,
+                            cx,
+                        );
                     }
+                    InputEvent::Change => {
+                        let new_text = state.read(cx).value().to_string();
 
-                    // Markdown shortcut: "# " converts the block in place
-                    if let Some(kind) = editor_reducer::markdown_shortcut(&new_text) {
-                        this.dispatch(EditorAction::ConvertBlock { id: bid_change.clone(), kind }, window, cx);
-                        return;
-                    }
+                        // Slash menu trigger: text starts with "/"
+                        if let Some(query) = new_text.strip_prefix('/') {
+                            this.slash_menu_target = Some((bid_change.clone(), query.to_string()));
+                            this.slash_menu_selection = Some(0);
+                        } else if this
+                            .slash_menu_target
+                            .as_ref()
+                            .map_or(false, |(id, _)| id == &bid_change)
+                        {
+                            this.slash_menu_target = None;
+                            this.slash_menu_selection = None;
+                        }
 
-                    if let Some(id) = &this.selected_id {
-                        if let Some(note) = this.notes.iter_mut().find(|n| n.id == *id) {
-                            if let Some(blk) = note.blocks.iter_mut().find(|b| b.id == bid_change) {
-                                if blk.text() != new_text {
-                                    blk.set_text(new_text);
-                                    note.updated_at = chrono::Local::now();
-                                    this.schedule_save(cx);
-                                    cx.notify();
+                        // Markdown shortcut: "# " converts the block in place.
+                        // Only on a typing-sized change — never on a paste, which
+                        // may legitimately begin with "# " or "```" and must be
+                        // preserved verbatim. Code blocks hold literal text and
+                        // never convert.
+                        let mut shortcut_kind = None;
+                        if let Some(id) = &this.selected_id {
+                            if let Some(note) = this.notes.iter().find(|n| n.id == *id) {
+                                if let Some(blk) = note.blocks.iter().find(|b| b.id == bid_change) {
+                                    let is_code =
+                                        matches!(blk.kind, crate::models::BlockKind::Code { .. });
+                                    if !is_code {
+                                        shortcut_kind = editor_reducer::typing_markdown_shortcut(
+                                            blk.text(),
+                                            &new_text,
+                                        );
+                                    }
+                                }
+                            }
+                        }
+                        if let Some(kind) = shortcut_kind {
+                            this.dispatch(
+                                EditorAction::ConvertBlock {
+                                    id: bid_change.clone(),
+                                    kind,
+                                },
+                                window,
+                                cx,
+                            );
+                            return;
+                        }
+
+                        if let Some(id) = &this.selected_id {
+                            if let Some(note) = this.notes.iter_mut().find(|n| n.id == *id) {
+                                if let Some(blk) =
+                                    note.blocks.iter_mut().find(|b| b.id == bid_change)
+                                {
+                                    if blk.text() != new_text {
+                                        blk.set_text(new_text);
+                                        note.updated_at = chrono::Local::now();
+                                        this.schedule_save(cx);
+                                        cx.notify();
+                                    }
                                 }
                             }
                         }
                     }
+                    _ => {}
                 }
-                _ => {}
-            }
-        });
+            },
+        );
 
         BlockInputHandle {
             block_id,
@@ -168,7 +227,11 @@ impl NotesApp {
                 .find(|h| h.block_id == block.id)
                 .map_or(false, |h| h.placeholder_key != key);
             if needs_update {
-                if let Some(handle) = self.block_input_states.iter_mut().find(|h| h.block_id == block.id) {
+                if let Some(handle) = self
+                    .block_input_states
+                    .iter_mut()
+                    .find(|h| h.block_id == block.id)
+                {
                     handle.placeholder_key = key;
                     let placeholder = editor_reducer::placeholder_for_kind(&block.kind);
                     handle.state.update(cx, |s, cx| {
@@ -205,7 +268,10 @@ impl NotesApp {
         // replace_all preserves undo and leaves the caret at the end of the
         // new text, which is what merges and conversions want.
         self.is_syncing = true;
-        let note_blocks = self.selected_note().map(|n| n.blocks.clone()).unwrap_or_default();
+        let note_blocks = self
+            .selected_note()
+            .map(|n| n.blocks.clone())
+            .unwrap_or_default();
         for handle in &self.block_input_states {
             let model_text = match note_blocks.iter().find(|b| b.id == handle.block_id) {
                 Some(b) => b.text().to_string(),
@@ -225,7 +291,8 @@ impl NotesApp {
         for effect in effects {
             match effect {
                 EditorEffect::FocusBlock { id, cursor } => {
-                    if let Some(handle) = self.block_input_states.iter().find(|h| h.block_id == id) {
+                    if let Some(handle) = self.block_input_states.iter().find(|h| h.block_id == id)
+                    {
                         let state = handle.state.clone();
                         state.update(cx, |s, cx| {
                             s.focus(window, cx);
@@ -251,7 +318,9 @@ impl NotesApp {
 
         // If focus died with a deleted block, land on the block now occupying
         // its neighborhood so the keyboard never dead-ends.
-        let focused_valid = self.focused_block_id.as_ref()
+        let focused_valid = self
+            .focused_block_id
+            .as_ref()
             .map_or(true, |fid| note_blocks.iter().any(|b| b.id == *fid));
         if !focused_valid {
             if let Some(last) = note_blocks.last() {
@@ -280,17 +349,30 @@ impl NotesApp {
     /// Move keyboard focus between blocks. Navigation is not a document
     /// mutation, so — like cascade-editor's view layer — it bypasses the
     /// reducer. Up/Down only escape the input at text boundaries.
-    pub fn focus_adjacent_block(&mut self, is_up: bool, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn focus_adjacent_block(
+        &mut self,
+        is_up: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let block_id = match &self.focused_block_id {
             Some(id) => id.clone(),
             None => return,
         };
 
-        let at_boundary = if let Some(handle) = self.block_input_states.iter().find(|h| h.block_id == block_id) {
+        let at_boundary = if let Some(handle) = self
+            .block_input_states
+            .iter()
+            .find(|h| h.block_id == block_id)
+        {
             let s = handle.state.read(cx);
             let cursor = s.cursor();
             let len = s.value().len();
-            if is_up { cursor == 0 } else { cursor >= len }
+            if is_up {
+                cursor == 0
+            } else {
+                cursor >= len
+            }
         } else {
             false
         };
@@ -312,7 +394,9 @@ impl NotesApp {
                 Some(note.blocks[idx - 1].id.clone())
             } else {
                 // Up from the very first block lands in the title
-                self.title_state.update(cx, |s, cx| { s.focus(window, cx); });
+                self.title_state.update(cx, |s, cx| {
+                    s.focus(window, cx);
+                });
                 self.focused_block_id = None;
                 cx.notify();
                 return;
@@ -351,7 +435,11 @@ impl NotesApp {
         }
         let sel = self.slash_menu_selection.unwrap_or(0);
         self.slash_menu_selection = Some(if is_up {
-            if sel == 0 { filtered.len() - 1 } else { sel - 1 }
+            if sel == 0 {
+                filtered.len() - 1
+            } else {
+                sel - 1
+            }
         } else {
             (sel + 1) % filtered.len()
         });

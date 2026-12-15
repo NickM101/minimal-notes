@@ -1,14 +1,18 @@
-use std::time::Instant;
-use gpui_kit::base::StyledExt;
-use gpui_kit::component::{button::{Button, ButtonVariants}, input::{Backspace, Escape, IndentInline, Input, MoveDown, MoveUp, OutdentInline}, Icon, Sizable};
-use gpui_kit::assets::IconName;
-use gpui_kit::prelude::FluentBuilder;
-use gpui_kit::*;
 use crate::app::editor_reducer::EditorAction;
 use crate::models::{Block, BlockKind};
 use crate::theme::AppTheme;
 use crate::views::editor::inline::render_inline_spans;
 use crate::NotesApp;
+use gpui_kit::assets::IconName;
+use gpui_kit::base::StyledExt;
+use gpui_kit::component::{
+    button::{Button, ButtonVariants},
+    input::{Backspace, Escape, IndentInline, Input, MoveDown, MoveUp, OutdentInline},
+    Icon, Sizable,
+};
+use gpui_kit::prelude::FluentBuilder;
+use gpui_kit::*;
+use std::time::Instant;
 
 impl NotesApp {
     /// Renders the note's structured `Vec<Block>` in a centered, clean reading canvas.
@@ -29,7 +33,11 @@ impl NotesApp {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let slash_target_id = self.slash_menu_target.as_ref().map(|(id, _)| id.clone());
-        let slash_query = self.slash_menu_target.as_ref().map(|(_, q)| q.to_lowercase()).unwrap_or_default();
+        let slash_query = self
+            .slash_menu_target
+            .as_ref()
+            .map(|(_, q)| q.to_lowercase())
+            .unwrap_or_default();
         let slash_selection = self.slash_menu_selection;
 
         div()
@@ -78,98 +86,127 @@ impl NotesApp {
             }))
             .children({
                 let mut num_counter: usize = 0;
-                blocks.iter().enumerate().map(move |(idx, block)| {
-                    // Fix 8: track numbered list sequence, reset on any non-Numbered block
-                    match &block.kind {
-                        crate::models::BlockKind::Numbered { .. } => { num_counter += 1; }
-                        _ => { num_counter = 0; }
-                    }
-                    let display_num = num_counter;
-
-                    let block_id = block.id.clone();
-                    let is_hovered = self.hovered_block_id.as_deref() == Some(&block_id);
-                    let is_this_slash_target = slash_target_id.as_deref() == Some(&block_id);
-                    let bid_hover = block_id.clone();
-                    let bid_action = block_id.clone();
-                    let bid_click = block_id.clone(); // Fix 1
-
-                    div()
-                        .id(SharedString::from(format!("block-row-{}", block_id)))
-                        .flex()
-                        .items_start()
-                        .relative()
-                        .w_full()
-                        .group("block-row")
-                        // No focus border: a border toggling on focus shifted layout by 2px
-                        .on_hover(cx.listener(move |this, is_over, _window, cx| {
-                            if *is_over {
-                                if this.hovered_block_id.as_deref() != Some(&bid_hover) {
-                                    this.hovered_block_id = Some(bid_hover.clone());
-                                    cx.notify();
-                                }
-                            } else {
-                                if this.hovered_block_id.as_deref() == Some(&bid_hover) {
-                                    this.hovered_block_id = None;
-                                    cx.notify();
-                                }
+                blocks
+                    .iter()
+                    .enumerate()
+                    .map(move |(idx, block)| {
+                        // Fix 8: track numbered list sequence, reset on any non-Numbered block
+                        match &block.kind {
+                            crate::models::BlockKind::Numbered { .. } => {
+                                num_counter += 1;
                             }
-                        }))
-                        // Fix 1: click the row → focus this block's input
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            // Keep the click from bubbling to the canvas (which focuses the last block)
-                            cx.stop_propagation();
-                            if let Some(handle) = this.block_input_states
-                                .iter()
-                                .find(|h| h.block_id == bid_click)
-                            {
-                                let state = handle.state.clone();
-                                state.update(cx, |s, cx| { s.focus(window, cx); });
+                            _ => {
+                                num_counter = 0;
                             }
-                        }))
-                        // Left Gutter: 24px icon handle
-                        .child(
-                            div()
-                                .w(px(24.0))
-                                .min_w(px(24.0))
-                                .h(px(26.0))
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .mr_1p5()
-                                .opacity(if is_hovered { 1.0 } else { 0.0 })
-                                .child(
-                                    div()
-                                        .id(SharedString::from(format!("gutter-btn-{}", block_id)))
-                                        .cursor_pointer()
-                                        .p_0p5()
-                                        .rounded_sm()
-                                        .hover(|s| s.bg(hsla(0.0, 0.0, 0.5, 0.15)))
-                                        // Drag-handle grip affordance
-                                        .child(
-                                            Icon::new(IconName::GripVertical)
-                                                .size_4()
-                                                .text_color(t.ink_muted),
+                        }
+                        let display_num = num_counter;
+
+                        let block_id = block.id.clone();
+                        let is_hovered = self.hovered_block_id.as_deref() == Some(&block_id);
+                        let is_this_slash_target = slash_target_id.as_deref() == Some(&block_id);
+                        let bid_hover = block_id.clone();
+                        let bid_action = block_id.clone();
+                        let bid_click = block_id.clone(); // Fix 1
+
+                        div()
+                            .id(SharedString::from(format!("block-row-{}", block_id)))
+                            .flex()
+                            .items_start()
+                            .relative()
+                            .w_full()
+                            .group("block-row")
+                            // No focus border: a border toggling on focus shifted layout by 2px
+                            .on_hover(cx.listener(move |this, is_over, _window, cx| {
+                                if *is_over {
+                                    if this.hovered_block_id.as_deref() != Some(&bid_hover) {
+                                        this.hovered_block_id = Some(bid_hover.clone());
+                                        cx.notify();
+                                    }
+                                } else {
+                                    if this.hovered_block_id.as_deref() == Some(&bid_hover) {
+                                        this.hovered_block_id = None;
+                                        cx.notify();
+                                    }
+                                }
+                            }))
+                            // Fix 1: click the row → focus this block's input
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                // Keep the click from bubbling to the canvas (which focuses the last block)
+                                cx.stop_propagation();
+                                if let Some(handle) = this
+                                    .block_input_states
+                                    .iter()
+                                    .find(|h| h.block_id == bid_click)
+                                {
+                                    let state = handle.state.clone();
+                                    state.update(cx, |s, cx| {
+                                        s.focus(window, cx);
+                                    });
+                                }
+                            }))
+                            // Left Gutter: 24px icon handle
+                            .child(
+                                div()
+                                    .w(px(24.0))
+                                    .min_w(px(24.0))
+                                    .h(px(26.0))
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .mr_1p5()
+                                    .opacity(if is_hovered { 1.0 } else { 0.0 })
+                                    .child(
+                                        div()
+                                            .id(SharedString::from(format!(
+                                                "gutter-btn-{}",
+                                                block_id
+                                            )))
+                                            .cursor_pointer()
+                                            .p_0p5()
+                                            .rounded_sm()
+                                            .hover(|s| s.bg(hsla(0.0, 0.0, 0.5, 0.15)))
+                                            // Drag-handle grip affordance
+                                            .child(
+                                                Icon::new(IconName::GripVertical)
+                                                    .size_4()
+                                                    .text_color(t.ink_muted),
+                                            )
+                                            .on_click(cx.listener(move |this, _, _window, cx| {
+                                                // Gutter click opens the slash menu on this block!
+                                                this.slash_menu_target =
+                                                    Some((bid_action.clone(), String::new()));
+                                                this.slash_menu_selection = Some(0);
+                                                cx.notify();
+                                            })),
+                                    ),
+                            )
+                            // Block content
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .child(self.render_read_only_block(
+                                        idx,
+                                        display_num,
+                                        block,
+                                        t,
+                                        cx,
+                                    ))
+                                    // Inline Slash Command Popover Menu directly under this block!
+                                    .when(is_this_slash_target, |this| {
+                                        this.child(
+                                            crate::views::editor::slash_menu::render_slash_menu(
+                                                &block_id,
+                                                &slash_query,
+                                                slash_selection,
+                                                t,
+                                                cx,
+                                            ),
                                         )
-                                        .on_click(cx.listener(move |this, _, _window, cx| {
-                                            // Gutter click opens the slash menu on this block!
-                                            this.slash_menu_target = Some((bid_action.clone(), String::new()));
-                                            this.slash_menu_selection = Some(0);
-                                            cx.notify();
-                                        })),
-                                ),
-                        )
-                        // Block content
-                        .child(
-                            div()
-                                .flex_1()
-                                .child(self.render_read_only_block(idx, display_num, block, t, cx))
-                                // Inline Slash Command Popover Menu directly under this block!
-                                .when(is_this_slash_target, |this| {
-                                    this.child(crate::views::editor::slash_menu::render_slash_menu(&block_id, &slash_query, slash_selection, t, cx))
-                                }),
-                        )
-                        .into_any_element()
-                }).collect::<Vec<_>>()
+                                    }),
+                            )
+                            .into_any_element()
+                    })
+                    .collect::<Vec<_>>()
             })
     }
 
@@ -250,7 +287,8 @@ impl NotesApp {
                         .text_color(t.ink),
                 };
 
-                let mut container = heading_el.id(SharedString::from(format!("block-h-{}", block_id)));
+                let mut container =
+                    heading_el.id(SharedString::from(format!("block-h-{}", block_id)));
                 if let Some(state) = maybe_input_state {
                     container = container.child(
                         Input::new(&state)
@@ -259,12 +297,13 @@ impl NotesApp {
                             .w_full(),
                     );
                 } else if text_clone.trim().is_empty() {
-                    container = container.child(render_inline_spans("Heading...", t).into_any_element());
+                    container =
+                        container.child(render_inline_spans("Heading...", t).into_any_element());
                 } else {
-                    container = container.child(render_inline_spans(&text_clone, t).into_any_element());
+                    container =
+                        container.child(render_inline_spans(&text_clone, t).into_any_element());
                 }
-                container
-                    .into_any_element()
+                container.into_any_element()
             }
             BlockKind::Bullet { text, indent } => {
                 let text_clone = text.clone();
@@ -480,64 +519,63 @@ impl NotesApp {
                                     .label("Copy")
                                     .tooltip("Copy code snippet")
                                     .on_click(cx.listener(move |this, _, _, cx| {
-                                        cx.write_to_clipboard(ClipboardItem::new_string(text_clone.clone()));
-                                        this.status_message = Some(("Copied to clipboard".to_string(), Instant::now()));
+                                        cx.write_to_clipboard(ClipboardItem::new_string(
+                                            text_clone.clone(),
+                                        ));
+                                        this.status_message = Some((
+                                            "Copied to clipboard".to_string(),
+                                            Instant::now(),
+                                        ));
                                         cx.notify();
                                     })),
                             ),
                     )
-                    .child(
-                        if let Some(state) = maybe_input_state {
-                            div()
-                                .p_2()
-                                .font_family(SharedString::from("Consolas, Menlo, Monaco, monospace"))
-                                .text_size(px(14.0))
-                                .line_height(relative(1.5))
-                                .child(
-                                    Input::new(&state)
-                                        .bordered(false)
-                                        .appearance(false)
-                                        .w_full(),
-                                )
-                                .into_any_element()
-                        } else {
-                            div()
-                                .p_3()
-                                .overflow_hidden()
-                                .font_family(SharedString::from("Consolas, Menlo, Monaco, monospace"))
-                                .text_size(px(14.0))
-                                .line_height(relative(1.5))
-                                .text_color(t.ink)
-                                .child(text.clone())
-                                .into_any_element()
-                        },
-                    )
+                    .child(if let Some(state) = maybe_input_state {
+                        div()
+                            .p_2()
+                            .font_family(SharedString::from("Consolas, Menlo, Monaco, monospace"))
+                            .text_size(px(14.0))
+                            .line_height(relative(1.5))
+                            .child(
+                                Input::new(&state)
+                                    .bordered(false)
+                                    .appearance(false)
+                                    .w_full(),
+                            )
+                            .into_any_element()
+                    } else {
+                        div()
+                            .p_3()
+                            .overflow_hidden()
+                            .font_family(SharedString::from("Consolas, Menlo, Monaco, monospace"))
+                            .text_size(px(14.0))
+                            .line_height(relative(1.5))
+                            .text_color(t.ink)
+                            .child(text.clone())
+                            .into_any_element()
+                    })
                     .into_any_element()
             }
-            BlockKind::Divider => {
-                div()
-                    .id(SharedString::from(format!("block-div-{}", block_id)))
-                    .my_4()
-                    .h_px()
-                    .w_full()
-                    .bg(t.ink_faint)
-                    .into_any_element()
-            }
-            BlockKind::Unknown => {
-                div()
-                    .id(SharedString::from(format!("block-unknown-{}", block_id)))
-                    .my_2()
-                    .p_3()
-                    .rounded_md()
-                    .border_1()
-                    .border_dashed()
-                    .border_color(t.ink_faint)
-                    .bg(t.surface)
-                    .text_xs()
-                    .text_color(t.ink_muted)
-                    .child("Custom Block (preserved)")
-                    .into_any_element()
-            }
+            BlockKind::Divider => div()
+                .id(SharedString::from(format!("block-div-{}", block_id)))
+                .my_4()
+                .h_px()
+                .w_full()
+                .bg(t.ink_faint)
+                .into_any_element(),
+            BlockKind::Unknown => div()
+                .id(SharedString::from(format!("block-unknown-{}", block_id)))
+                .my_2()
+                .p_3()
+                .rounded_md()
+                .border_1()
+                .border_dashed()
+                .border_color(t.ink_faint)
+                .bg(t.surface)
+                .text_xs()
+                .text_color(t.ink_muted)
+                .child("Custom Block (preserved)")
+                .into_any_element(),
         }
     }
 
@@ -555,6 +593,4 @@ impl NotesApp {
             }
         }
     }
-
-
 }

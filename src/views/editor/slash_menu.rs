@@ -1,12 +1,18 @@
-use gpui_kit::base::StyledExt;
-use gpui_kit::prelude::FluentBuilder;
-use gpui_kit::*;
-use gpui_kit::assets::IconName;
 use crate::models::BlockKind;
 use crate::theme::AppTheme;
 use crate::NotesApp;
+use gpui_kit::assets::IconName;
+use gpui_kit::base::StyledExt;
+use gpui_kit::prelude::FluentBuilder;
+use gpui_kit::*;
 
-pub(crate) type SlashCommand = (&'static str, &'static str, &'static str, Option<IconName>, &'static str);
+pub(crate) type SlashCommand = (
+    &'static str,
+    &'static str,
+    &'static str,
+    Option<IconName>,
+    &'static str,
+);
 
 /// The single source of truth for slash-menu commands: (id, title, description, icon, badge).
 /// Both the menu rendering and the keyboard navigation in `app/blocks.rs` derive from this,
@@ -16,14 +22,56 @@ pub(crate) const SLASH_COMMANDS: &[SlashCommand] = &[
     ("h1", "Heading 1", "Large section heading", None, "H1"),
     ("h2", "Heading 2", "Medium section heading", None, "H2"),
     ("h3", "Heading 3", "Small section heading", None, "H3"),
-    ("bullet", "Bulleted list", "Simple bulleted list", Some(IconName::List), "•"),
-    ("number", "Numbered list", "List with ordered numbers", None, "1."),
-    ("todo", "To-do list", "Track tasks with a checkbox", Some(IconName::ListTodo), "[]"),
+    (
+        "bullet",
+        "Bulleted list",
+        "Simple bulleted list",
+        Some(IconName::List),
+        "•",
+    ),
+    (
+        "number",
+        "Numbered list",
+        "List with ordered numbers",
+        None,
+        "1.",
+    ),
+    (
+        "todo",
+        "To-do list",
+        "Track tasks with a checkbox",
+        Some(IconName::ListTodo),
+        "[]",
+    ),
     ("quote", "Quote", "Capture a quote or callout", None, "\""),
-    ("code", "Code", "Capture a code snippet", Some(IconName::SquareCode), "</>"),
-    ("divider", "Divider", "Visually divide blocks with a line", None, "—"),
-    ("duplicate", "Duplicate", "Make a copy of this block", Some(IconName::Copy), "+"),
-    ("delete", "Delete", "Delete this block", Some(IconName::Delete), "×"),
+    (
+        "code",
+        "Code",
+        "Capture a code snippet",
+        Some(IconName::SquareCode),
+        "</>",
+    ),
+    (
+        "divider",
+        "Divider",
+        "Visually divide blocks with a line",
+        None,
+        "—",
+    ),
+    (
+        "duplicate",
+        "Duplicate",
+        "Make a copy of this block",
+        Some(IconName::Copy),
+        "+",
+    ),
+    (
+        "delete",
+        "Delete",
+        "Delete this block",
+        Some(IconName::Delete),
+        "×",
+    ),
 ];
 
 pub(crate) fn filtered_slash_command_ids(query: &str) -> Vec<&'static str> {
@@ -76,48 +124,125 @@ pub(crate) fn execute_slash_command(
 
     use crate::app::editor_reducer::EditorAction;
     match cmd {
-        "text" => this.dispatch(EditorAction::ConvertBlock {
-            id: block_id.to_string(),
-            kind: BlockKind::Paragraph { text: current_text(this, block_id) },
-        }, window, cx),
-        "h1" => this.dispatch(EditorAction::ConvertBlock {
-            id: block_id.to_string(),
-            kind: BlockKind::Heading { level: 1, text: current_text(this, block_id) },
-        }, window, cx),
-        "h2" => this.dispatch(EditorAction::ConvertBlock {
-            id: block_id.to_string(),
-            kind: BlockKind::Heading { level: 2, text: current_text(this, block_id) },
-        }, window, cx),
-        "h3" => this.dispatch(EditorAction::ConvertBlock {
-            id: block_id.to_string(),
-            kind: BlockKind::Heading { level: 3, text: current_text(this, block_id) },
-        }, window, cx),
-        "bullet" => this.dispatch(EditorAction::ConvertBlock {
-            id: block_id.to_string(),
-            kind: BlockKind::Bullet { text: current_text(this, block_id), indent: 0 },
-        }, window, cx),
-        "number" => this.dispatch(EditorAction::ConvertBlock {
-            id: block_id.to_string(),
-            kind: BlockKind::Numbered { text: current_text(this, block_id), indent: 0 },
-        }, window, cx),
-        "todo" => this.dispatch(EditorAction::ConvertBlock {
-            id: block_id.to_string(),
-            kind: BlockKind::Todo { text: current_text(this, block_id), checked: false },
-        }, window, cx),
-        "quote" => this.dispatch(EditorAction::ConvertBlock {
-            id: block_id.to_string(),
-            kind: BlockKind::Quote { text: current_text(this, block_id) },
-        }, window, cx),
-        "code" => this.dispatch(EditorAction::ConvertBlock {
-            id: block_id.to_string(),
-            kind: BlockKind::Code { language: "rust".to_string(), text: current_text(this, block_id) },
-        }, window, cx),
-        "divider" => this.dispatch(EditorAction::ConvertBlock {
-            id: block_id.to_string(),
-            kind: BlockKind::Divider,
-        }, window, cx),
-        "duplicate" => this.dispatch(EditorAction::DuplicateBlock { id: block_id.to_string() }, window, cx),
-        "delete" => this.dispatch(EditorAction::DeleteBlock { id: block_id.to_string() }, window, cx),
+        "text" => this.dispatch(
+            EditorAction::ConvertBlock {
+                id: block_id.to_string(),
+                kind: BlockKind::Paragraph {
+                    text: current_text(this, block_id),
+                },
+            },
+            window,
+            cx,
+        ),
+        "h1" => this.dispatch(
+            EditorAction::ConvertBlock {
+                id: block_id.to_string(),
+                kind: BlockKind::Heading {
+                    level: 1,
+                    text: current_text(this, block_id),
+                },
+            },
+            window,
+            cx,
+        ),
+        "h2" => this.dispatch(
+            EditorAction::ConvertBlock {
+                id: block_id.to_string(),
+                kind: BlockKind::Heading {
+                    level: 2,
+                    text: current_text(this, block_id),
+                },
+            },
+            window,
+            cx,
+        ),
+        "h3" => this.dispatch(
+            EditorAction::ConvertBlock {
+                id: block_id.to_string(),
+                kind: BlockKind::Heading {
+                    level: 3,
+                    text: current_text(this, block_id),
+                },
+            },
+            window,
+            cx,
+        ),
+        "bullet" => this.dispatch(
+            EditorAction::ConvertBlock {
+                id: block_id.to_string(),
+                kind: BlockKind::Bullet {
+                    text: current_text(this, block_id),
+                    indent: 0,
+                },
+            },
+            window,
+            cx,
+        ),
+        "number" => this.dispatch(
+            EditorAction::ConvertBlock {
+                id: block_id.to_string(),
+                kind: BlockKind::Numbered {
+                    text: current_text(this, block_id),
+                    indent: 0,
+                },
+            },
+            window,
+            cx,
+        ),
+        "todo" => this.dispatch(
+            EditorAction::ConvertBlock {
+                id: block_id.to_string(),
+                kind: BlockKind::Todo {
+                    text: current_text(this, block_id),
+                    checked: false,
+                },
+            },
+            window,
+            cx,
+        ),
+        "quote" => this.dispatch(
+            EditorAction::ConvertBlock {
+                id: block_id.to_string(),
+                kind: BlockKind::Quote {
+                    text: current_text(this, block_id),
+                },
+            },
+            window,
+            cx,
+        ),
+        "code" => this.dispatch(
+            EditorAction::ConvertBlock {
+                id: block_id.to_string(),
+                kind: BlockKind::Code {
+                    language: "rust".to_string(),
+                    text: current_text(this, block_id),
+                },
+            },
+            window,
+            cx,
+        ),
+        "divider" => this.dispatch(
+            EditorAction::ConvertBlock {
+                id: block_id.to_string(),
+                kind: BlockKind::Divider,
+            },
+            window,
+            cx,
+        ),
+        "duplicate" => this.dispatch(
+            EditorAction::DuplicateBlock {
+                id: block_id.to_string(),
+            },
+            window,
+            cx,
+        ),
+        "delete" => this.dispatch(
+            EditorAction::DeleteBlock {
+                id: block_id.to_string(),
+            },
+            window,
+            cx,
+        ),
         _ => {}
     }
 }
@@ -174,57 +299,74 @@ pub fn render_slash_menu(
                 .text_color(t.ink_muted)
                 .child("BASIC BLOCKS"),
         )
-        .children(filtered_cmds.into_iter().enumerate().map(|(item_idx, (cmd_id, title, desc, maybe_icon, badge))| {
-            let target_bid = bid.clone();
-            let is_selected = item_idx == selected_idx;
+        .children(filtered_cmds.into_iter().enumerate().map(
+            |(item_idx, (cmd_id, title, desc, maybe_icon, badge))| {
+                let target_bid = bid.clone();
+                let is_selected = item_idx == selected_idx;
 
-            div()
-                .id(SharedString::from(format!("slash-cmd-{}", cmd_id)))
-                .cursor_pointer()
-                .flex()
-                .items_center()
-                .gap_2p5()
-                .px_2()
-                .py_1p5()
-                .rounded_sm()
-                .when(is_selected, |s| {
-                    s.bg(hsla(0.0, 0.0, 0.5, 0.12))
-                     .border_l(px(2.0))
-                     .border_color(t.highlight)
-                })
-                .when(!is_selected, |s| s.hover(|h| h.bg(hsla(0.0, 0.0, 0.5, 0.08))))
-                .child(
-                    div()
-                        .w(px(24.0))
-                        .h(px(24.0))
-                        .rounded_sm()
-                        .bg(t.bg)
-                        .border_1()
-                        .border_color(if is_selected { t.highlight } else { t.ink_faint })
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .child(if let Some(icon) = maybe_icon {
-                            gpui_kit::component::Icon::new(icon).size_3p5().text_color(t.ink).into_any_element()
-                        } else {
-                            div()
-                                .text_xs()
-                                .font_bold()
-                                .text_color(t.ink)
-                                .child(badge)
-                                .into_any_element()
-                        }),
-                )
-                .child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .child(div().text_sm().font_semibold().text_color(t.ink).child(title))
-                        .child(div().text_xs().text_color(t.ink_muted).child(desc)),
-                )
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    execute_slash_command(this, cmd_id, &target_bid, window, cx);
-                    this.slash_menu_selection = None;
-                }))
-        }))
+                div()
+                    .id(SharedString::from(format!("slash-cmd-{}", cmd_id)))
+                    .cursor_pointer()
+                    .flex()
+                    .items_center()
+                    .gap_2p5()
+                    .px_2()
+                    .py_1p5()
+                    .rounded_sm()
+                    .when(is_selected, |s| {
+                        s.bg(hsla(0.0, 0.0, 0.5, 0.12))
+                            .border_l(px(2.0))
+                            .border_color(t.highlight)
+                    })
+                    .when(!is_selected, |s| {
+                        s.hover(|h| h.bg(hsla(0.0, 0.0, 0.5, 0.08)))
+                    })
+                    .child(
+                        div()
+                            .w(px(24.0))
+                            .h(px(24.0))
+                            .rounded_sm()
+                            .bg(t.bg)
+                            .border_1()
+                            .border_color(if is_selected {
+                                t.highlight
+                            } else {
+                                t.ink_faint
+                            })
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .child(if let Some(icon) = maybe_icon {
+                                gpui_kit::component::Icon::new(icon)
+                                    .size_3p5()
+                                    .text_color(t.ink)
+                                    .into_any_element()
+                            } else {
+                                div()
+                                    .text_xs()
+                                    .font_bold()
+                                    .text_color(t.ink)
+                                    .child(badge)
+                                    .into_any_element()
+                            }),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .child(
+                                div()
+                                    .text_sm()
+                                    .font_semibold()
+                                    .text_color(t.ink)
+                                    .child(title),
+                            )
+                            .child(div().text_xs().text_color(t.ink_muted).child(desc)),
+                    )
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        execute_slash_command(this, cmd_id, &target_bid, window, cx);
+                        this.slash_menu_selection = None;
+                    }))
+            },
+        ))
 }

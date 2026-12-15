@@ -12,27 +12,51 @@ use crate::models::{Block, BlockKind};
 pub enum EditorAction {
     /// Split the block at `split_pos` (a byte offset into its text); the tail
     /// becomes a new block inserted after it.
-    SplitBlock { id: String, split_pos: usize },
+    SplitBlock {
+        id: String,
+        split_pos: usize,
+    },
     /// Backspace at the start of a block: non-paragraph blocks convert to
     /// paragraph in place; paragraphs merge into the previous block.
-    MergeWithPrevious { id: String },
+    MergeWithPrevious {
+        id: String,
+    },
     /// Replace the block's kind wholesale (kind carries the FINAL text).
-    ConvertBlock { id: String, kind: BlockKind },
-    DeleteBlock { id: String },
-    DuplicateBlock { id: String },
+    ConvertBlock {
+        id: String,
+        kind: BlockKind,
+    },
+    DeleteBlock {
+        id: String,
+    },
+    DuplicateBlock {
+        id: String,
+    },
     /// Indent (+1) / outdent (-1); clamped 0..=5, Bullet/Numbered only.
-    Indent { id: String, delta: i8 },
+    Indent {
+        id: String,
+        delta: i8,
+    },
     /// Insert a new block; `None` appends at the end.
-    InsertBlock { after_idx: Option<usize>, kind: BlockKind },
+    InsertBlock {
+        after_idx: Option<usize>,
+        kind: BlockKind,
+    },
     /// Directly set a block's text (used to strip "/query" slash triggers).
-    SetText { id: String, text: String },
+    SetText {
+        id: String,
+        text: String,
+    },
 }
 
 /// Side effects the reducer cannot perform itself; applied by the host.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EditorEffect {
     /// Focus a block's input; `None` cursor means end of text.
-    FocusBlock { id: String, cursor: Option<usize> },
+    FocusBlock {
+        id: String,
+        cursor: Option<usize>,
+    },
     /// Reserved for actions that need to move focus to the title
     /// (e.g. backspace-merge from the very first block).
     #[allow(dead_code)]
@@ -71,10 +95,19 @@ fn split_block(blocks: &mut Vec<Block>, id: &str, split_pos: usize) -> Vec<Edito
     // The tail inherits the list semantics of the block it was split from,
     // matching the long-standing behavior of the editor.
     let tail_kind = match &blocks[idx].kind {
-        BlockKind::Bullet { indent, .. } => BlockKind::Bullet { text: tail, indent: *indent },
-        BlockKind::Numbered { indent, .. } => BlockKind::Numbered { text: tail, indent: *indent },
+        BlockKind::Bullet { indent, .. } => BlockKind::Bullet {
+            text: tail,
+            indent: *indent,
+        },
+        BlockKind::Numbered { indent, .. } => BlockKind::Numbered {
+            text: tail,
+            indent: *indent,
+        },
         // Splitting off a to-do always starts a fresh unchecked one
-        BlockKind::Todo { .. } => BlockKind::Todo { text: tail, checked: false },
+        BlockKind::Todo { .. } => BlockKind::Todo {
+            text: tail,
+            checked: false,
+        },
         _ => BlockKind::Paragraph { text: tail },
     };
 
@@ -84,7 +117,10 @@ fn split_block(blocks: &mut Vec<Block>, id: &str, split_pos: usize) -> Vec<Edito
     blocks.insert(idx + 1, new_block);
 
     vec![
-        EditorEffect::FocusBlock { id: new_id, cursor: Some(0) },
+        EditorEffect::FocusBlock {
+            id: new_id,
+            cursor: Some(0),
+        },
         EditorEffect::RequestSave,
     ]
 }
@@ -101,7 +137,10 @@ fn merge_with_previous(blocks: &mut Vec<Block>, id: &str) -> Vec<EditorEffect> {
         let text = blocks[idx].text().to_string();
         blocks[idx].kind = BlockKind::Paragraph { text };
         return vec![
-            EditorEffect::FocusBlock { id: id.to_string(), cursor: Some(0) },
+            EditorEffect::FocusBlock {
+                id: id.to_string(),
+                cursor: Some(0),
+            },
             EditorEffect::RequestSave,
         ];
     }
@@ -118,7 +157,10 @@ fn merge_with_previous(blocks: &mut Vec<Block>, id: &str) -> Vec<EditorEffect> {
     blocks.remove(idx);
 
     vec![
-        EditorEffect::FocusBlock { id: prev_id, cursor: Some(prev_len) },
+        EditorEffect::FocusBlock {
+            id: prev_id,
+            cursor: Some(prev_len),
+        },
         EditorEffect::RequestSave,
     ]
 }
@@ -136,7 +178,9 @@ fn delete_block(blocks: &mut Vec<Block>, id: &str) -> Vec<EditorEffect> {
         blocks.retain(|b| b.id != id);
     } else if let Some(first) = blocks.first_mut() {
         // Never leave the document empty: reset the last block instead.
-        first.kind = BlockKind::Paragraph { text: String::new() };
+        first.kind = BlockKind::Paragraph {
+            text: String::new(),
+        };
     }
     vec![EditorEffect::RequestSave]
 }
@@ -177,7 +221,10 @@ fn insert_block(
         _ => blocks.push(new_block),
     }
     vec![
-        EditorEffect::FocusBlock { id: new_id, cursor: Some(0) },
+        EditorEffect::FocusBlock {
+            id: new_id,
+            cursor: Some(0),
+        },
         EditorEffect::RequestSave,
     ]
 }
@@ -204,39 +251,72 @@ fn clamp_to_char_boundary(text: &str, mut pos: usize) -> usize {
 /// longest prefixes first. Mirrors the original `try_convert_markdown_shortcut`.
 pub fn markdown_shortcut(text: &str) -> Option<BlockKind> {
     if let Some(rest) = text.strip_prefix("### ") {
-        return Some(BlockKind::Heading { level: 3, text: rest.to_string() });
+        return Some(BlockKind::Heading {
+            level: 3,
+            text: rest.to_string(),
+        });
     }
     if let Some(rest) = text.strip_prefix("## ") {
-        return Some(BlockKind::Heading { level: 2, text: rest.to_string() });
+        return Some(BlockKind::Heading {
+            level: 2,
+            text: rest.to_string(),
+        });
     }
     if let Some(rest) = text.strip_prefix("# ") {
-        return Some(BlockKind::Heading { level: 1, text: rest.to_string() });
+        return Some(BlockKind::Heading {
+            level: 1,
+            text: rest.to_string(),
+        });
     }
     if let Some(rest) = text.strip_prefix("- [ ] ") {
-        return Some(BlockKind::Todo { text: rest.to_string(), checked: false });
+        return Some(BlockKind::Todo {
+            text: rest.to_string(),
+            checked: false,
+        });
     }
     if let Some(rest) = text.strip_prefix("- [x] ") {
-        return Some(BlockKind::Todo { text: rest.to_string(), checked: true });
+        return Some(BlockKind::Todo {
+            text: rest.to_string(),
+            checked: true,
+        });
     }
     if let Some(rest) = text.strip_prefix("[] ") {
-        return Some(BlockKind::Todo { text: rest.to_string(), checked: false });
+        return Some(BlockKind::Todo {
+            text: rest.to_string(),
+            checked: false,
+        });
     }
     if let Some(rest) = text.strip_prefix("- ") {
-        return Some(BlockKind::Bullet { text: rest.to_string(), indent: 0 });
+        return Some(BlockKind::Bullet {
+            text: rest.to_string(),
+            indent: 0,
+        });
     }
     if let Some(rest) = text.strip_prefix("* ") {
-        return Some(BlockKind::Bullet { text: rest.to_string(), indent: 0 });
+        return Some(BlockKind::Bullet {
+            text: rest.to_string(),
+            indent: 0,
+        });
     }
     if let Some(rest) = text.strip_prefix("1. ") {
-        return Some(BlockKind::Numbered { text: rest.to_string(), indent: 0 });
+        return Some(BlockKind::Numbered {
+            text: rest.to_string(),
+            indent: 0,
+        });
     }
     if let Some(rest) = text.strip_prefix("> ") {
-        return Some(BlockKind::Quote { text: rest.to_string() });
+        return Some(BlockKind::Quote {
+            text: rest.to_string(),
+        });
     }
     if let Some(after_ticks) = text.strip_prefix("```") {
         let lang = after_ticks.trim();
         return Some(BlockKind::Code {
-            language: if lang.is_empty() { "rust".to_string() } else { lang.to_string() },
+            language: if lang.is_empty() {
+                "rust".to_string()
+            } else {
+                lang.to_string()
+            },
             text: String::new(),
         });
     }
@@ -244,6 +324,17 @@ pub fn markdown_shortcut(text: &str) -> Option<BlockKind> {
         return Some(BlockKind::Divider);
     }
     None
+}
+
+/// [`markdown_shortcut`], gated to changes that look like typing one
+/// character. A paste can legitimately begin with "# " or "```"; converting
+/// it would rewrite or wipe the pasted content, so a multi-character jump
+/// (a paste, an IME commit, a programmatic replace) never converts.
+pub fn typing_markdown_shortcut(old_text: &str, new_text: &str) -> Option<BlockKind> {
+    if new_text.chars().count() > old_text.chars().count() + 1 {
+        return None;
+    }
+    markdown_shortcut(new_text)
 }
 
 /// Input placeholder shown for each block kind.
@@ -280,7 +371,9 @@ mod tests {
     use super::*;
 
     fn para(text: &str) -> Block {
-        Block::new(BlockKind::Paragraph { text: text.to_string() })
+        Block::new(BlockKind::Paragraph {
+            text: text.to_string(),
+        })
     }
 
     fn blocks(v: &[&str]) -> Vec<Block> {
@@ -288,19 +381,33 @@ mod tests {
     }
 
     fn text_of(blocks: &[Block], id: &str) -> String {
-        blocks.iter().find(|b| b.id == id).unwrap().text().to_string()
+        blocks
+            .iter()
+            .find(|b| b.id == id)
+            .unwrap()
+            .text()
+            .to_string()
     }
 
     #[test]
     fn split_mid_text_moves_tail_to_new_block() {
         let mut b = blocks(&["hello world"]);
         let id = b[0].id.clone();
-        let effects = reduce(&mut b, &EditorAction::SplitBlock { id: id.clone(), split_pos: 5 });
+        let effects = reduce(
+            &mut b,
+            &EditorAction::SplitBlock {
+                id: id.clone(),
+                split_pos: 5,
+            },
+        );
         assert_eq!(b.len(), 2);
         assert_eq!(text_of(&b, &id), "hello");
         assert_eq!(b[1].text(), " world");
         assert!(matches!(b[1].kind, BlockKind::Paragraph { .. }));
-        assert!(effects.contains(&EditorEffect::FocusBlock { id: b[1].id.clone(), cursor: Some(0) }));
+        assert!(effects.contains(&EditorEffect::FocusBlock {
+            id: b[1].id.clone(),
+            cursor: Some(0)
+        }));
         assert!(effects.contains(&EditorEffect::RequestSave));
     }
 
@@ -315,11 +422,17 @@ mod tests {
 
     #[test]
     fn split_inherits_list_kind_and_indent() {
-        let mut b = vec![Block::new(BlockKind::Bullet { text: "item".into(), indent: 2 })];
+        let mut b = vec![Block::new(BlockKind::Bullet {
+            text: "item".into(),
+            indent: 2,
+        })];
         let id = b[0].id.clone();
         reduce(&mut b, &EditorAction::SplitBlock { id, split_pos: 4 });
         assert!(matches!(&b[1].kind, BlockKind::Bullet { indent: 2, .. }));
-        let mut b = vec![Block::new(BlockKind::Todo { text: "task".into(), checked: true })];
+        let mut b = vec![Block::new(BlockKind::Todo {
+            text: "task".into(),
+            checked: true,
+        })];
         let id = b[0].id.clone();
         reduce(&mut b, &EditorAction::SplitBlock { id, split_pos: 4 });
         assert!(matches!(&b[1].kind, BlockKind::Todo { checked: false, .. }));
@@ -329,10 +442,16 @@ mod tests {
     fn merge_concatenates_and_focuses_junction() {
         let mut b = blocks(&["abc", "def"]);
         let second = b[1].id.clone();
-        let effects = reduce(&mut b, &EditorAction::MergeWithPrevious { id: second.clone() });
+        let effects = reduce(
+            &mut b,
+            &EditorAction::MergeWithPrevious { id: second.clone() },
+        );
         assert_eq!(b.len(), 1);
         assert_eq!(b[0].text(), "abcdef");
-        assert!(effects.contains(&EditorEffect::FocusBlock { id: b[0].id.clone(), cursor: Some(3) }));
+        assert!(effects.contains(&EditorEffect::FocusBlock {
+            id: b[0].id.clone(),
+            cursor: Some(3)
+        }));
     }
 
     #[test]
@@ -349,24 +468,38 @@ mod tests {
     fn merge_non_paragraph_converts_instead() {
         let mut b = vec![
             para("prev"),
-            Block::new(BlockKind::Heading { level: 1, text: "title".into() }),
+            Block::new(BlockKind::Heading {
+                level: 1,
+                text: "title".into(),
+            }),
         ];
         let id = b[1].id.clone();
         let effects = reduce(&mut b, &EditorAction::MergeWithPrevious { id: id.clone() });
         assert_eq!(b.len(), 2);
         assert!(matches!(&b[1].kind, BlockKind::Paragraph { text } if text == "title"));
-        assert!(effects.contains(&EditorEffect::FocusBlock { id, cursor: Some(0) }));
+        assert!(effects.contains(&EditorEffect::FocusBlock {
+            id,
+            cursor: Some(0)
+        }));
     }
 
     #[test]
     fn convert_keeps_id_and_final_text() {
         let mut b = blocks(&["/todo buy milk"]);
         let id = b[0].id.clone();
-        reduce(&mut b, &EditorAction::ConvertBlock {
-            id,
-            kind: BlockKind::Todo { text: "buy milk".into(), checked: false },
-        });
-        assert!(matches!(&b[0].kind, BlockKind::Todo { text, checked: false } if text == "buy milk"));
+        reduce(
+            &mut b,
+            &EditorAction::ConvertBlock {
+                id,
+                kind: BlockKind::Todo {
+                    text: "buy milk".into(),
+                    checked: false,
+                },
+            },
+        );
+        assert!(
+            matches!(&b[0].kind, BlockKind::Todo { text, checked: false } if text == "buy milk")
+        );
     }
 
     #[test]
@@ -394,11 +527,26 @@ mod tests {
 
     #[test]
     fn indent_clamps_and_ignores_paragraphs() {
-        let mut b = vec![Block::new(BlockKind::Bullet { text: "x".into(), indent: 0 })];
+        let mut b = vec![Block::new(BlockKind::Bullet {
+            text: "x".into(),
+            indent: 0,
+        })];
         let id = b[0].id.clone();
-        reduce(&mut b, &EditorAction::Indent { id: id.clone(), delta: -1 });
+        reduce(
+            &mut b,
+            &EditorAction::Indent {
+                id: id.clone(),
+                delta: -1,
+            },
+        );
         assert!(matches!(&b[0].kind, BlockKind::Bullet { indent: 0, .. }));
-        reduce(&mut b, &EditorAction::Indent { id: id.clone(), delta: 9 });
+        reduce(
+            &mut b,
+            &EditorAction::Indent {
+                id: id.clone(),
+                delta: 9,
+            },
+        );
         assert!(matches!(&b[0].kind, BlockKind::Bullet { indent: 5, .. }));
 
         let mut p = blocks(&["plain"]);
@@ -411,18 +559,24 @@ mod tests {
     #[test]
     fn insert_block_appends_or_splices() {
         let mut b = blocks(&["a", "c"]);
-        let effects = reduce(&mut b, &EditorAction::InsertBlock {
-            after_idx: Some(0),
-            kind: BlockKind::Paragraph { text: "b".into() },
-        });
+        let effects = reduce(
+            &mut b,
+            &EditorAction::InsertBlock {
+                after_idx: Some(0),
+                kind: BlockKind::Paragraph { text: "b".into() },
+            },
+        );
         assert_eq!(b.len(), 3);
         assert_eq!(b[1].text(), "b");
         assert!(effects.contains(&EditorEffect::RequestSave));
 
-        reduce(&mut b, &EditorAction::InsertBlock {
-            after_idx: Some(99),
-            kind: BlockKind::Divider,
-        });
+        reduce(
+            &mut b,
+            &EditorAction::InsertBlock {
+                after_idx: Some(99),
+                kind: BlockKind::Divider,
+            },
+        );
         assert!(matches!(b.last().unwrap().kind, BlockKind::Divider));
     }
 
@@ -430,49 +584,135 @@ mod tests {
     fn set_text_updates_and_save_requested() {
         let mut b = blocks(&["old"]);
         let id = b[0].id.clone();
-        let effects = reduce(&mut b, &EditorAction::SetText { id, text: "new".into() });
+        let effects = reduce(
+            &mut b,
+            &EditorAction::SetText {
+                id,
+                text: "new".into(),
+            },
+        );
         assert_eq!(b[0].text(), "new");
         assert_eq!(effects, vec![EditorEffect::RequestSave]);
     }
 
     #[test]
     fn markdown_shortcut_full_table() {
-        assert!(matches!(markdown_shortcut("# Hi"), Some(BlockKind::Heading { level: 1, .. })));
-        assert!(matches!(markdown_shortcut("## Hi"), Some(BlockKind::Heading { level: 2, .. })));
-        assert!(matches!(markdown_shortcut("### Hi"), Some(BlockKind::Heading { level: 3, .. })));
-        assert!(matches!(markdown_shortcut("- item"), Some(BlockKind::Bullet { .. })));
-        assert!(matches!(markdown_shortcut("* item"), Some(BlockKind::Bullet { .. })));
-        assert!(matches!(markdown_shortcut("1. item"), Some(BlockKind::Numbered { .. })));
-        assert!(matches!(markdown_shortcut("- [ ] task"), Some(BlockKind::Todo { checked: false, .. })));
-        assert!(matches!(markdown_shortcut("- [x] task"), Some(BlockKind::Todo { checked: true, .. })));
-        assert!(matches!(markdown_shortcut("[] task"), Some(BlockKind::Todo { checked: false, .. })));
-        assert!(matches!(markdown_shortcut("> quote"), Some(BlockKind::Quote { .. })));
-        assert!(matches!(markdown_shortcut("```"), Some(BlockKind::Code { .. })));
-        assert!(matches!(markdown_shortcut("```rs"), Some(BlockKind::Code { .. })));
+        assert!(matches!(
+            markdown_shortcut("# Hi"),
+            Some(BlockKind::Heading { level: 1, .. })
+        ));
+        assert!(matches!(
+            markdown_shortcut("## Hi"),
+            Some(BlockKind::Heading { level: 2, .. })
+        ));
+        assert!(matches!(
+            markdown_shortcut("### Hi"),
+            Some(BlockKind::Heading { level: 3, .. })
+        ));
+        assert!(matches!(
+            markdown_shortcut("- item"),
+            Some(BlockKind::Bullet { .. })
+        ));
+        assert!(matches!(
+            markdown_shortcut("* item"),
+            Some(BlockKind::Bullet { .. })
+        ));
+        assert!(matches!(
+            markdown_shortcut("1. item"),
+            Some(BlockKind::Numbered { .. })
+        ));
+        assert!(matches!(
+            markdown_shortcut("- [ ] task"),
+            Some(BlockKind::Todo { checked: false, .. })
+        ));
+        assert!(matches!(
+            markdown_shortcut("- [x] task"),
+            Some(BlockKind::Todo { checked: true, .. })
+        ));
+        assert!(matches!(
+            markdown_shortcut("[] task"),
+            Some(BlockKind::Todo { checked: false, .. })
+        ));
+        assert!(matches!(
+            markdown_shortcut("> quote"),
+            Some(BlockKind::Quote { .. })
+        ));
+        assert!(matches!(
+            markdown_shortcut("```"),
+            Some(BlockKind::Code { .. })
+        ));
+        assert!(matches!(
+            markdown_shortcut("```rs"),
+            Some(BlockKind::Code { .. })
+        ));
         assert!(matches!(markdown_shortcut("---"), Some(BlockKind::Divider)));
         assert!(markdown_shortcut("plain").is_none());
         assert!(markdown_shortcut("#").is_none()); // needs the space
-        // Longest prefix wins: "### " is checked before "# "
-        assert!(matches!(markdown_shortcut("### x"), Some(BlockKind::Heading { level: 3, .. })));
+                                                   // Longest prefix wins: "### " is checked before "# "
+        assert!(matches!(
+            markdown_shortcut("### x"),
+            Some(BlockKind::Heading { level: 3, .. })
+        ));
+    }
+
+    #[test]
+    fn typing_markdown_shortcut_allows_typing_and_rejects_paste_jumps() {
+        // Typing one character at a time still converts.
+        assert!(matches!(
+            typing_markdown_shortcut("# Hi", "# Hi!"),
+            Some(BlockKind::Heading { level: 1, .. })
+        ));
+        assert!(matches!(
+            typing_markdown_shortcut("#", "# "),
+            Some(BlockKind::Heading { level: 1, .. })
+        ));
+        // A paste jump (grew by more than one char) never converts, even
+        // when the pasted text begins with a trigger prefix.
+        assert!(typing_markdown_shortcut("", "```rust\nfn main() {}").is_none());
+        assert!(typing_markdown_shortcut("", "# Pasted heading").is_none());
+        // Plain typing that matches no shortcut is unchanged.
+        assert!(typing_markdown_shortcut("hel", "hello").is_none());
     }
 
     #[test]
     fn placeholder_and_kind_keys_cover_all_kinds() {
         for kind in [
-            BlockKind::Paragraph { text: String::new() },
-            BlockKind::Heading { level: 1, text: String::new() },
-            BlockKind::Bullet { text: String::new(), indent: 0 },
-            BlockKind::Numbered { text: String::new(), indent: 0 },
-            BlockKind::Todo { text: String::new(), checked: false },
-            BlockKind::Quote { text: String::new() },
-            BlockKind::Code { text: String::new(), language: "rust".into() },
+            BlockKind::Paragraph {
+                text: String::new(),
+            },
+            BlockKind::Heading {
+                level: 1,
+                text: String::new(),
+            },
+            BlockKind::Bullet {
+                text: String::new(),
+                indent: 0,
+            },
+            BlockKind::Numbered {
+                text: String::new(),
+                indent: 0,
+            },
+            BlockKind::Todo {
+                text: String::new(),
+                checked: false,
+            },
+            BlockKind::Quote {
+                text: String::new(),
+            },
+            BlockKind::Code {
+                text: String::new(),
+                language: "rust".into(),
+            },
             BlockKind::Divider,
             BlockKind::Unknown,
         ] {
             let _ = placeholder_for_kind(&kind);
             let _ = kind_key(&kind);
         }
-        assert_eq!(kind_key(&BlockKind::Paragraph { text: "a".into() }), "paragraph");
+        assert_eq!(
+            kind_key(&BlockKind::Paragraph { text: "a".into() }),
+            "paragraph"
+        );
         assert_ne!(
             kind_key(&BlockKind::Paragraph { text: "a".into() }),
             kind_key(&BlockKind::Quote { text: "a".into() }),

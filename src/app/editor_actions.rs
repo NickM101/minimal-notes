@@ -1,7 +1,7 @@
-use gpui_kit::*;
 use crate::models::{ChecklistItem, VoiceRecording};
 use crate::this_save;
 use crate::NotesApp;
+use gpui_kit::*;
 
 impl NotesApp {
     pub fn toggle_checklist_item(&mut self, item_id: &str, cx: &mut Context<Self>) {
@@ -125,30 +125,58 @@ impl NotesApp {
     pub fn insert_formatting(&mut self, syntax: &str, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(id) = &self.selected_id {
             let after_idx = if let Some(note) = self.notes.iter().find(|n| n.id == *id) {
-                self.focused_block_id.as_deref()
+                self.focused_block_id
+                    .as_deref()
                     .and_then(|fid| note.blocks.iter().position(|b| b.id == fid))
             } else {
                 return;
             };
 
             let kind = match syntax {
-                "h1" => crate::models::BlockKind::Heading { level: 1, text: String::new() },
-                "h2" => crate::models::BlockKind::Heading { level: 2, text: String::new() },
-                "h3" => crate::models::BlockKind::Heading { level: 3, text: String::new() },
-                "bullet" => crate::models::BlockKind::Bullet { indent: 0, text: String::new() },
-                "number" => crate::models::BlockKind::Numbered { indent: 0, text: String::new() },
-                "quote" => crate::models::BlockKind::Quote { text: String::new() },
-                "code" => crate::models::BlockKind::Code { language: "rust".to_string(), text: String::new() },
-                "checklist" => crate::models::BlockKind::Todo { checked: false, text: String::new() },
+                "h1" => crate::models::BlockKind::Heading {
+                    level: 1,
+                    text: String::new(),
+                },
+                "h2" => crate::models::BlockKind::Heading {
+                    level: 2,
+                    text: String::new(),
+                },
+                "h3" => crate::models::BlockKind::Heading {
+                    level: 3,
+                    text: String::new(),
+                },
+                "bullet" => crate::models::BlockKind::Bullet {
+                    indent: 0,
+                    text: String::new(),
+                },
+                "number" => crate::models::BlockKind::Numbered {
+                    indent: 0,
+                    text: String::new(),
+                },
+                "quote" => crate::models::BlockKind::Quote {
+                    text: String::new(),
+                },
+                "code" => crate::models::BlockKind::Code {
+                    language: "rust".to_string(),
+                    text: String::new(),
+                },
+                "checklist" => crate::models::BlockKind::Todo {
+                    checked: false,
+                    text: String::new(),
+                },
                 "divider" => crate::models::BlockKind::Divider,
-                _ => crate::models::BlockKind::Paragraph { text: String::new() },
+                _ => crate::models::BlockKind::Paragraph {
+                    text: String::new(),
+                },
             };
 
             // The reducer inserts after `after_idx` (or appends when None) and
             // the FocusBlock effect focuses the new block.
-            self.dispatch(crate::app::editor_reducer::EditorAction::InsertBlock { after_idx, kind }, window, cx);
+            self.dispatch(
+                crate::app::editor_reducer::EditorAction::InsertBlock { after_idx, kind },
+                window,
+                cx,
+            );
         }
     }
-
-
 }

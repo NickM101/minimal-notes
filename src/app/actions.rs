@@ -1,8 +1,8 @@
-use std::time::Instant;
-use gpui_kit::*;
 use crate::models::Note;
 use crate::theme::CurrentScreen;
 use crate::NotesApp;
+use gpui_kit::*;
+use std::time::Instant;
 
 impl NotesApp {
     pub fn open_note(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {

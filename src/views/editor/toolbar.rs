@@ -1,11 +1,18 @@
-use gpui_kit::base::StyledExt;
-use gpui_kit::*;
-use gpui_kit::component::{button::{Button, ButtonVariants}, Sizable};
-use gpui_kit::assets::IconName;
 use crate::theme::{AppTheme, CurrentScreen};
 use crate::NotesApp;
+use gpui_kit::assets::IconName;
+use gpui_kit::base::StyledExt;
+use gpui_kit::component::{
+    button::{Button, ButtonVariants},
+    Sizable,
+};
+use gpui_kit::*;
 
-pub fn render_top_nav(this: &NotesApp, t: &AppTheme, cx: &mut Context<NotesApp>) -> impl IntoElement {
+pub fn render_top_nav(
+    this: &NotesApp,
+    t: &AppTheme,
+    cx: &mut Context<NotesApp>,
+) -> impl IntoElement {
     div()
         .flex()
         .items_center()
@@ -107,7 +114,11 @@ pub fn render_top_nav(this: &NotesApp, t: &AppTheme, cx: &mut Context<NotesApp>)
         )
 }
 
-pub fn render_formatting_strip(_this: &NotesApp, t: &AppTheme, cx: &mut Context<NotesApp>) -> impl IntoElement {
+pub fn render_formatting_strip(
+    _this: &NotesApp,
+    t: &AppTheme,
+    cx: &mut Context<NotesApp>,
+) -> impl IntoElement {
     // Keep the strip minimal: only block-level transforms that actually work.
     // Inline styles (bold/italic/highlight) are typed as markdown instead.
     div()
